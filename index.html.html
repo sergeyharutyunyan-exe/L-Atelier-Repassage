@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Récup'Actions 65 - Dashboard (v5 - Rôles & Clients)</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* --- VARIABLES ET THÈME --- */
+:root {
+  --primary:#2b7cff;
+  --primary-hover:#1a5dcc;
+  --secondary:#f8f9fa;
+  --bg:#ffffff;
+  --text:#222;
+  --pending:#ff9800;
+  --done:#4caf50;
+  --cancelled:#f44336;
+  --card-shadow:0 4px 10px rgba(0,0,0,0.05);
+  --success-bg:#e8f5e9;
+  --success-text:#2e7d32;
+}
+[data-theme="dark"] {
+  --bg:#1e1e2f;
+  --text:#eee;
+  --secondary:#2b2b3c;
+  --card-shadow:0 4px 10px rgba(0,0,0,0.3);
+  --success-bg:#4caf50;
+  --success-text:#1e1e2f;
+}
+
+/* --- GÉNÉRAL --- */
+body{margin:0;font-family:'Roboto',sans-serif;background:var(--secondary);color:var(--text);font-size:16px;}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;background:var(--primary);color:white;box-shadow:0 3px 6px rgba(0,0,0,0.1);}
+.header-left{display:flex;align-items:center;}
+header h1{margin:0;font-size:1.6rem;}
+header img{height:50px;border-radius:8px;margin-right:12px;}
+.header-controls{display:flex;gap:8px;align-items:center;}
+nav{display:flex;gap:10px;padding:12px 20px;background:var(--secondary);flex-wrap:wrap;}
+nav button{background:var(--primary);color:white;border:none;padding:10px 14px;border-radius:8px;cursor:pointer;font-size:14px;transition:0.2s;}
+nav button:hover{background:var(--primary-hover);}
+nav button.active{box-shadow:0 4px 8px rgba(0,0,0,0.2);transform:translateY(-1px);}
+.card{background:var(--bg);border-radius:12px;padding:20px;margin:16px;box-shadow:var(--card-shadow);}
+label{display:block;margin-top:12px;font-weight:500;}
+input, textarea, select{width:100%;padding:10px;margin-top:6px;border:1px solid #ddd;border-radius:8px;background:var(--secondary);color:var(--text);transition:0.2s;box-sizing:border-box;}
+input:focus, textarea:focus, select:focus{border-color:var(--primary);outline:none;background:var(--bg);}
+textarea{resize:none;}
+button{cursor:pointer;transition:0.2s;}
+button:hover{opacity:0.95;}
+
+/* --- TABLEAUX --- */
+.table-container{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;margin-top:12px;}
+th,td{padding:10px;border-bottom:1px solid #eee;text-align:left;}
+tr:nth-child(even){background:var(--secondary);}
+tr:hover{background:#eaf6ff;}
+
+/* --- STATUT ET ACTIONS --- */
+.status-pill{padding:4px 8px;border-radius:12px;font-weight:600;display:inline-block;font-size:0.85rem;min-width: 80px; text-align: center;}
+.status-pending{background:rgba(255,152,0,0.15);color:var(--pending);}
+.status-done{background:rgba(76,175,80,0.15);color:var(--done);}
+.status-cancelled{background:rgba(244,67,54,0.15);color:var(--cancelled);}
+.actions button{margin-right:6px;background:var(--primary);color:white;border:none;padding:6px 10px;border-radius:6px;}
+.actions button i{margin-right:6px;}
+.actions button:last-child{background:var(--cancelled);}
+
+/* --- NOUVEAUX STYLES (v3) --- */
+.filter-group{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+.filter-group > *{flex:1;min-width:150px;}
+.filter-group label{margin-top:0;}
+#itemsTable th:nth-child(1){width:100px;} /* Kg / Qté */
+#itemsTable th:nth-child(2){min-width:200px;} /* Article (Select) */
+#itemsTable th:nth-child(3){width:100px;} /* Prix/kg ou /Qté */
+#itemsTable th:nth-child(4){width:100px;} /* Total */
+#itemsTable th:nth-child(5){width:80px;} /* Actions */
+.table-editable input[type="text"]{min-width:120px;}
+.table-editable select{background:var(--bg);}
+.input-label-item::after{content: " (Kg)"; font-size: 0.8em; color: var(--primary);}
+.input-label-item[data-unit="Qté"]::after{content: " (Qté)";}
+
+
+/* Toast Notification */
+#toast-container {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 1500;
+}
+.toast {
+  background-color: var(--success-bg);
+  color: var(--success-text);
+  padding: 15px 20px;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  margin-top: 10px;
+  opacity: 0;
+  transition: opacity 0.3s, transform 0.3s;
+  transform: translateY(10px);
+  max-width: 300px;
+}
+.toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Responsive Table */
+@media (max-width: 768px) {
+    header h1 { font-size: 1.4rem; }
+    nav button { padding: 8px 10px; font-size: 12px; }
+    .card { margin: 10px; padding: 15px; }
+    /* Force scrolling on table */
+    .table-container { overflow-x: scroll; }
+    #depositsTable td:nth-child(2) { min-width: 150px; }
+    #depositsTable td:nth-child(3) { min-width: 180px; }
+    #depositsTable td:nth-child(5) { min-width: 100px; }
+    #depositsTable td:nth-child(6) { min-width: 180px; }
+}
+
+/* ---------------- STYLE POUR IMPRESSION TICKET (BROTHER QL-700) ---------------- */
+#ticket {
+    display: none; /* Cache le ticket par défaut */
+    background: white;
+    font-family: sans-serif;
+}
+@media print {
+    /* Cache tout sauf le ticket */
+    body > *:not(#ticket) { display: none !important; }
+
+    /* Définit la taille du conteneur du ticket pour simuler l'étiquette (Ex: Rouleau 62mm) */
+    #ticket {
+        display: block !important;
+        width: 62mm; /* Largeur standard pour rouleau 62mm */
+        padding: 5px; /* Réduit le rembourrage pour maximiser l'espace */
+        box-shadow: none;
+        margin: 0;
+        font-size: 10px; /* Réduit la taille de police */
+        color: black;
+    }
+    
+    /* Réduit la taille des éléments internes */
+    #ticket h2 { font-size: 14px; margin: 4px 0; text-align: center; }
+    #ticket img { height: 20px; display: none; } /* Cache le logo s'il prend trop de place */
+    #qrcode { margin: 5px auto; width: 45px; height: 45px; } /* Taille QR Code réduite */
+    #qrcode canvas { width: 45px !important; height: 45px !important; }
+    #t_items_table { font-size: 8px; margin-top: 4px; }
+    #t_items_table th, #t_items_table td { padding: 1px 0; border: none; }
+    #t_items_table thead { border-bottom: 1px dashed black; }
+    #ticket div { margin-top: 1px; }
+    #ticket button { display: none; } /* Cache les boutons d'impression/fermeture */
+    
+    /* Force l'orientation et la taille pour les imprimantes d'étiquettes */
+    @page {
+        size: 62mm auto; /* Définit la largeur et la hauteur automatique */
+        margin: 0;
+    }
+}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body data-theme="light">
+
+<header>
+  <div class="header-left">
+    <img src="logo.png" alt="Logo">
+    <h1>Récup'Actions 65 (v5 Offline)</h1>
+  </div>
+  <div class="header-controls">
+    <div class="topbar-username" id="topUser" style="display:none"></div>
+    <button class="toggle-theme" id="toggleTheme"><i class="fas fa-moon"></i> Mode sombre</button>
+    <button class="btn-ghost" id="accountBtn" style="display:none"><i class="fas fa-user-cog"></i> Compte</button>
+    <button class="btn-ghost" id="logoutBtn" style="display:none"><i class="fas fa-sign-out-alt"></i> Déconnexion</button>
+  </div>
+</header>
+
+<div id="login" class="card section" style="max-width:600px;margin:24px auto;">
+  <h2>Connexion</h2>
+  <label>Utilisateur</label>
+  <input type="text" id="username" placeholder="Nom utilisateur (ex: admin ou agent1)">
+  <label>Mot de passe</label>
+  <input type="password" id="password" placeholder="Mot de passe">
+  <div style="display:flex;gap:10px;margin-top:12px">
+    <button id="loginBtn" style="flex:1"><i class="fas fa-sign-in-alt"></i> Se connecter</button>
+    <button id="wipeDataBtn" class="btn-ghost" title="Réinitialiser les données (dépots & comptes)">Réinitialiser</button>
+  </div>
+  <p id="loginError" style="color:red;margin-top:10px"></p>
+  <p class="footer-small">Comptes par défaut : <code>admin</code> / <code>1234</code> (Tous droits) | <code>agent1</code> / <code>5678</code> (Limité).</p>
+</div>
+
+<div id="app" style="display:none;">
+
+<nav style="max-width:1200px;margin:0 auto" id="main-nav">
+  <button class="nav-btn active" data-target="new-deposit"><i class="fas fa-plus"></i> Nouveau dépôt</button>
+  <button class="nav-btn" data-target="deposit-list"><i class="fas fa-list"></i> Liste dépôts</button>
+  <button class="nav-btn" data-target="history"><i class="fas fa-history"></i> Historique</button>
+  <button class="nav-btn admin-only" data-target="statistics"><i class="fas fa-chart-bar"></i> Statistiques</button>
+  <button class="nav-btn admin-only" data-target="catalogue"><i class="fas fa-tags"></i> Catalogue</button>
+  <button class="nav-btn" data-target="invoice"><i class="fas fa-file-invoice"></i> Facture</button>
+  <button class="nav-btn" data-target="client-list"><i class="fas fa-users"></i> Clients</button>
+</nav>
+
+<div style="max-width:1200px;margin:0 auto;">
+
+<div id="new-deposit" class="card section">
+  <h2>Nouveau dépôt</h2>
+  <label>Nom client</label>
+  <input type="text" id="clientName" list="clientList" placeholder="Ex: Dupont Marie">
+  <datalist id="clientList"></datalist>
+  <label>Téléphone</label>
+  <input type="tel" id="clientPhone" placeholder="06xxxxxxxx">
+  
+  <label>Articles (Kg/Qté, Type, Tarif)</label>
+  <table id="itemsTable" class="table-editable">
+    <thead>
+      <tr><th><span id="quantityHeader">Quantité (Kg)</span></th><th>Article</th><th>Prix/Unité (€)</th><th>Total (€)</th><th style="width:80px">Actions</th></tr>
+    </thead>
+    <tbody></tbody>
+    <tfoot>
+      <tr><td colspan="3" style="text-align:right;font-weight:bold;">Total:</td><td id="grandTotal" style="font-weight:bold;">0,00 €</td><td></td></tr>
+    </tfoot>
+  </table>
+  <div style="display:flex;gap:8px;margin-top:12px">
+    <button id="addItemBtn"><i class="fas fa-plus"></i> Ajouter ligne</button>
+    <div class="small" style="align-self:center">—</div>
+  </div>
+  <label>Note (optionnel)</label>
+  <input type="text" id="note" placeholder="Instructions particulières">
+  <div style="display:flex;gap:8px;margin-top:12px">
+    <button id="addDepositBtn" style="flex:1;background:linear-gradient(90deg,var(--primary),var(--primary-hover));color:white;border:none;padding:12px;border-radius:10px"><i class="fas fa-save"></i> Enregistrer & Ticket</button>
+    <div style="width:160px;padding:12px;background:#fff;border-radius:8px;text-align:center;box-shadow:var(--card-shadow)">
+      <div class="small">Prochain N°</div>
+      <div id="nextNumber" style="font-weight:700">—</div>
+    </div>
+  </div>
+</div>
+
+<div id="deposit-list" class="card section" style="display:none">
+  <h2>Dépôts actifs</h2>
+  <div class="filter-group">
+    <input type="text" id="searchInput" placeholder="Rechercher par client ou n°" oninput="renderList()">
+    <select id="statusFilter" onchange="renderList()">
+      <option value="">Tous statuts</option>
+      <option value="pending">En attente</option>
+      <option value="done">Retiré</option>
+      <option value="cancelled">Annulé</option>
+    </select>
+    <input type="date" id="dateStartFilter" onchange="renderList()" title="Date de début">
+    <input type="date" id="dateEndFilter" onchange="renderList()" title="Date de fin">
+  </div>
+  
+  <div class="table-container">
+    <table id="depositsTable">
+      <thead>
+        <tr><th>N°</th><th>Client</th><th>Total Kg / Montant</th><th>Statut</th><th>Ajout</th><th>Actions</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div style="display:flex;gap:8px;margin-top:12px">
+    <button id="exportExcelBtn"><i class="fas fa-file-excel"></i> Exporter Excel</button>
+    <button id="clearAllBtn" class="btn-ghost admin-only">Vider dépôts</button>
+  </div>
+</div>
+
+<div id="history" class="card section" style="display:none">
+  <h2>Historique dépôts</h2>
+  <input type="text" id="searchHist" placeholder="Rechercher dans historique">
+  <div class="table-container">
+    <table id="historyTable">
+      <thead>
+        <tr><th>N°</th><th>Client</th><th>Kg total</th><th>Total (€)</th><th>Statut</th><th>Ajout</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <button id="exportHistExcel"><i class="fas fa-file-excel"></i> Exporter Excel</button>
+</div>
+
+<div id="statistics" class="card section" style="display:none">
+  <h2>Statistiques Globales</h2>
+  <div class="stats">
+    <div class="stat-card" id="cardPending"><i class="fas fa-hourglass-half fa-2x"></i><div class="small">En attente</div><div id="totalPending" style="font-weight:700;font-size:1.2rem">0</div></div>
+    <div class="stat-card" id="cardDone"><i class="fas fa-check fa-2x"></i><div class="small">Retirés</div><div id="totalDone" style="font-weight:700;font-size:1.2rem">0</div></div>
+    <div class="stat-card" id="cardTotal"><i class="fas fa-folder fa-2x"></i><div class="small">Total dépôts</div><div id="totalDeposits" style="font-weight:700;font-size:1.2rem">0</div></div>
+  </div>
+  
+  <h3 style="margin-top:24px;">Évolution Mensuelle (Revenus Retirés)</h3>
+  <div class="table-container">
+    <table id="monthlyStatsTable">
+      <thead>
+        <tr><th>Mois / Année</th><th>Nbr Dépôts</th><th>Kg/Qté Total</th><th>Revenu Total (€)</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<div id="catalogue" class="card section" style="display:none">
+    <h2>Gestion du Catalogue Articles</h2>
+    <p class="small">Définissez ici les articles types, leur unité (Kg ou Qté) et leur prix standard.</p>
+    <label>Nom de l'article</label>
+    <input type="text" id="catName" placeholder="Ex: Chemise, Couette, Tapis">
+    <div style="display:flex; gap:10px; margin-top:12px;">
+        <div style="flex:1;">
+            <label>Unité de mesure</label>
+            <select id="catUnit">
+                <option value="Kg">Poids (Kg)</option>
+                <option value="Qté">Quantité (Qté)</option>
+            </select>
+        </div>
+        <div style="flex:1;">
+            <label>Prix unitaire (€)</label>
+            <input type="number" id="catPrice" min="0.01" step="0.01" value="0.00">
+        </div>
+    </div>
+    <button id="addCatItemBtn" style="margin-top:12px; width:100%;"><i class="fas fa-save"></i> Enregistrer Article</button>
+
+    <h3 style="margin-top:24px;">Catalogue Actuel</h3>
+    <div class="table-container">
+        <table id="catalogueTable">
+            <thead>
+                <tr><th>Nom</th><th>Unité</th><th>Prix Standard (€)</th><th>Actions</th></tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<div id="invoice" class="card section" style="display:none">
+  <h2>Facture - ASSOCIATION RÉCUP'ACTIONS 65</h2>
+  <p><strong>Adresse :</strong> 27 AVENUE DES FORGES, 65000 TARBES</p>
+  <p><strong>Téléphone :</strong> 05 62 46 34 63</p>
+  <label>Choisir dépôt :</label>
+  <select id="invoiceSelect">
+    <option value="">-- Sélectionner un dépôt --</option>
+  </select>
+  <div id="invoiceDetails" style="display:none; margin-top:12px;">
+    <p><strong>N° Dépôt :</strong> <span id="inv_number"></span></p>
+    <p><strong>Date :</strong> <span id="inv_date"></span></p>
+    <p><strong>Client :</strong> <span id="inv_client"></span></p>
+    <p><strong>Téléphone :</strong> <span id="inv_phone"></span></p>
+    <table id="inv_items_table" style="width:100%;border-collapse:collapse;margin-top:10px;">
+      <thead><tr><th>Article</th><th>Kg / Qté</th><th>Prix/Unité (€)</th><th>Total (€)</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p><strong>Note :</strong> <span id="inv_note"></span></p>
+    <p><strong>Montant total (€) :</strong> <span id="inv_total">0,00 €</span></p>
+    <div id="invoiceQR" style="margin-top:10px;"></div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button onclick="printInvoice()" style="background:linear-gradient(90deg,var(--primary),var(--primary-hover));color:white;border:none;padding:10px;border-radius:8px"><i class="fas fa-download"></i> Télécharger PDF</button>
+      <button onclick="emailInvoice()" class="btn-ghost">Envoyer par email (placeholder)</button>
+    </div>
+  </div>
+</div>
+
+<div id="client-list" class="card section" style="display:none">
+    <h2>Bordereau Clients Enregistrés</h2>
+    <div class="filter-group">
+      <input type="text" id="clientSearchInput" placeholder="Rechercher par nom ou téléphone" oninput="renderClientList()">
+    </div>
+    
+    <div class="table-container">
+      <table id="clientsTable">
+        <thead>
+          <tr><th>Nom du Client</th><th>Téléphone</th><th>Total Dépôts</th><th>Dernier Dépôt</th><th>Actions</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+</div>
+
+
+</div> <div id="ticket">
+  <img src="logo.png" alt="Logo">
+  <h2>Bordereau Dépôt</h2>
+  <div id="t_number"></div>
+  <div id="t_date"></div>
+  <div><strong>Client :</strong> <span id="t_client"></span></div>
+  <div><strong>Téléphone :</strong> <span id="t_phone"></span></div>
+  <div style="margin-top: 5px;"><strong>Articles :</strong>
+    <table id="t_items_table" style="width:100%;border-collapse:collapse;margin-top:10px;">
+        <thead><tr><th>Article</th><th>Kg / Qté</th><th>Prix/Unité (€)</th><th>Total (€)</th></tr></thead>
+        <tbody></tbody>
+    </table>
+  </div>
+  <div style="margin-top: 5px;">**Montant Total:** <span id="t_total" style="font-weight: bold;"></span></div>
+  <div style="margin-top: 5px;">**Note :** <span id="t_note"></span></div>
+  <div style="margin-top: 5px;">**QR Code :**
+    <div id="qrcode"></div>
+  </div>
+  <div style="margin-top:12px; text-align: center;">
+    <button onclick="window.print()" style="margin-right:8px">Imprimer</button>
+    <button onclick="closeTicket()"><i class="fas fa-times"></i> Fermer</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h3 id="modalTitle">Compte — Changer mot de passe</h3>
+    <label>Utilisateur</label>
+    <input id="accountUser" type="text" disabled>
+    <label>Mot de passe actuel</label>
+    <input id="currentPass" type="password">
+    <label>Nouveau mot de passe</label>
+    <input id="newPass" type="password">
+    <label>Confirmer nouveau mot de passe</label>
+    <input id="confirmPass" type="password">
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button id="savePassBtn" style="flex:1;background:var(--primary);color:white;border:none;padding:10px;border-radius:8px">Enregistrer</button>
+      <button id="closeModalBtn" class="btn-ghost">Annuler</button>
+    </div>
+    <p id="modalMsg" style="color:red;margin-top:8px"></p>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<script>
+/* ---------------- CONFIG & KEYS ---------------- */
+const STORAGE_KEY='pressing_final_v6'; 
+const ACCOUNTS_KEY='pressing_accounts_v1';   // Nouvelle clé pour les comptes
+const CLIENT_KEY='pressing_clients_v2';
+const CATALOGUE_KEY='pressing_catalogue_v1'; 
+
+// Comptes par défaut : Admin et Utilisateur standard
+const DEFAULT_ACCOUNTS = [
+    { user: 'admin', pass: '1234', role: 'admin' },
+    { user: 'agent1', pass: '5678', role: 'user' }
+];
+
+/* ---------------- HELPERS ---------------- */
+function loadData(){ const raw = localStorage.getItem(STORAGE_KEY); return raw ? JSON.parse(raw) : { deposits: [] }; }
+function saveData(data){ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+function loadAccounts(){ const raw = localStorage.getItem(ACCOUNTS_KEY); return raw ? JSON.parse(raw) : DEFAULT_ACCOUNTS; }
+function saveAccounts(obj){ localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(obj)); }
+function loadClients(){ const raw = localStorage.getItem(CLIENT_KEY); return raw ? JSON.parse(raw) : []; }
+function saveClients(clients){ localStorage.setItem(CLIENT_KEY, JSON.stringify(clients)); }
+function loadCatalogue(){ 
+    const raw = localStorage.getItem(CATALOGUE_KEY); 
+    return raw ? JSON.parse(raw) : [
+        { id: 1, name: 'Vêtements Standard', unit: 'Kg', price: 2.50 },
+        { id: 2, name: 'Couette', unit: 'Kg', price: 3.50 },
+        { id: 3, name: 'Tapis', unit: 'Kg', price: 4.00 },
+        { id: 4, name: 'Chemise', unit: 'Qté', price: 3.00 }
+    ]; 
+}
+function saveCatalogue(catalogue){ localStorage.setItem(CATALOGUE_KEY, JSON.stringify(catalogue)); }
+
+function uid(){ const d=new Date(); const pad=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+'-'+(Math.floor(Math.random()*9000)+1000); }
+function toEuro(n){ return Number(n).toFixed(2).replace('.', ',')+' €'; }
+
+/* ---------------- TOAST NOTIFICATION ---------------- */
+function showToast(message, duration = 3000) {
+    const container = document.getElementById('toast-container');
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+    toast.textContent = message;
+    container.appendChild(toast);
+    
+    setTimeout(() => { toast.classList.add('show'); }, 10);
+    setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => { container.removeChild(toast); }, 300);
+    }, duration);
+}
+
+/* ---------------- INIT STORAGE ---------------- */
+let CURRENT_USER_ROLE = null;
+
+(function initStorage(){
+  if(!loadAccounts().length || JSON.stringify(loadAccounts()) === JSON.stringify([{}])){ saveAccounts(DEFAULT_ACCOUNTS); }
+  if(!loadClients().length){ saveClients([]); } 
+  const catalogue = loadCatalogue().map((item, index) => ({...item, id: item.id || index + 1}));
+  saveCatalogue(catalogue);
+})();
+
+/* ---------------- UI SHORTCUTS ---------------- */
+const loginDiv = document.getElementById('login');
+const appDiv = document.getElementById('app');
+const clientNameInput = document.getElementById('clientName');
+const clientPhoneInput = document.getElementById('clientPhone');
+const itemsTbody = document.querySelector('#itemsTable tbody');
+
+/* ---------------- LOGIN / LOGOUT / ACCOUNT (MISES A JOUR MULTI-COMPTES) ---------------- */
+document.getElementById('loginBtn').addEventListener('click', ()=>{
+  const user = document.getElementById('username').value.trim();
+  const pass = document.getElementById('password').value.trim();
+  const accounts = loadAccounts();
+  const foundUser = accounts.find(a => a.user === user && a.pass === pass);
+  
+  if(foundUser){
+    document.getElementById('loginError').textContent='';
+    CURRENT_USER_ROLE = foundUser.role; // Stocke le rôle
+    showApp(user);
+  } else {
+    document.getElementById('loginError').textContent='Utilisateur ou mot de passe incorrect';
+  }
+});
+
+document.getElementById('wipeDataBtn').addEventListener('click',()=>{
+  if(!confirm('Êtes-vous SÛR de vouloir Réinitialiser TOUTES les données (dépôts, comptes, clients, catalogue) ?')) return;
+  localStorage.clear();
+  alert('Données supprimées. La page va être rechargée.');
+  location.reload();
+});
+
+function showApp(username){
+  loginDiv.style.display='none';
+  appDiv.style.display='block';
+  document.getElementById('topUser').style.display='inline-block';
+  document.getElementById('topUser').textContent = username;
+  document.getElementById('accountBtn').style.display='inline-block';
+  document.getElementById('logoutBtn').style.display='inline-block';
+  
+  // Restriction des vues et boutons pour les utilisateurs non-Admin
+  if (CURRENT_USER_ROLE === 'user') {
+      document.querySelectorAll('.admin-only').forEach(el => {
+          el.style.display = 'none';
+      });
+      // Force l'utilisateur à l'onglet Nouveau Dépôt s'il n'est pas Admin
+      document.querySelector('.nav-btn').click(); 
+  } else {
+       document.querySelectorAll('.admin-only').forEach(el => {
+          el.style.display = '';
+      });
+  }
+
+  renderList(); renderHistory(); renderStats(); updateNextNumber(); populateClientList(); renderCatalogue();
+  if(document.querySelector('#itemsTable tbody').children.length === 0) addItemRow(); 
+}
+
+document.getElementById('logoutBtn').addEventListener('click', ()=> {
+  if(!confirm('Se déconnecter ?')) return;
+  appDiv.style.display='none';
+  loginDiv.style.display='block';
+  document.getElementById('username').value=''; document.getElementById('password').value='';
+  document.getElementById('topUser').style.display='none';
+  document.getElementById('accountBtn').style.display='none';
+  document.getElementById('logoutBtn').style.display='none';
+  CURRENT_USER_ROLE = null;
+});
+
+/* ---------------- THEME & NAVIGATION ---------------- */
+document.getElementById('toggleTheme').addEventListener('click', function(){
+  const body = document.body;
+  const isDark = body.dataset.theme === 'light';
+  body.dataset.theme = isDark ? 'dark' : 'light'; 
+  this.innerHTML = isDark ? '<i class="fas fa-sun"></i> Mode clair' : '<i class="fas fa-moon"></i> Mode sombre';
+});
+
+document.querySelectorAll('.nav-btn').forEach(btn=>btn.addEventListener('click',function(){
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  this.classList.add('active');
+  document.querySelectorAll('.section').forEach(s=>s.style.display='none');
+  const targetElement = document.getElementById(this.dataset.target);
+  if(targetElement) targetElement.style.display='block';
+  
+  if(this.dataset.target==='deposit-list') renderList();
+  if(this.dataset.target==='history') renderHistory();
+  if(this.dataset.target==='statistics') renderStats();
+  if(this.dataset.target==='invoice') populateInvoiceSelect();
+  if(this.dataset.target==='catalogue') renderCatalogue();
+  if(this.dataset.target==='client-list') renderClientList(); // NOUVEAU
+  if(this.dataset.target==='new-deposit' && itemsTbody.children.length === 0) addItemRow(); 
+}));
+
+/* ---------------- CLIENTS DATABASE & AUTOCOMPLETION ---------------- */
+function saveClient(name, phone){
+    if(!name) return;
+    let clients = loadClients();
+    const existingIndex = clients.findIndex(c => c.name.toLowerCase() === name.toLowerCase());
+    
+    if(existingIndex === -1){
+        clients.push({name: name, phone: phone || ''});
+    } else {
+        // Mise à jour du numéro de téléphone s'il est plus récent ou manquant
+        if (phone && clients[existingIndex].phone !== phone) {
+            clients[existingIndex].phone = phone;
+        }
+    }
+    saveClients(clients);
+    populateClientList();
+}
+function populateClientList(){
+    const datalist = document.getElementById('clientList');
+    datalist.innerHTML = '';
+    loadClients().forEach(client => {
+        const option = document.createElement('option');
+        option.value = client.name;
+        option.setAttribute('data-phone', client.phone);
+        datalist.appendChild(option);
+    });
+}
+clientNameInput.addEventListener('input', function(){
+    const name = this.value.trim();
+    const phoneInput = document.getElementById('clientPhone');
+    const option = document.querySelector(`#clientList option[value="${name}"]`);
+    if(option){
+        phoneInput.value = option.getAttribute('data-phone');
+    }
+});
+
+
+/* ---------------- CATALOGUE MANAGEMENT ---------------- */
+document.getElementById('addCatItemBtn').addEventListener('click', ()=>{
+    const name = document.getElementById('catName').value.trim();
+    const unit = document.getElementById('catUnit').value;
+    const price = parseFloat(document.getElementById('catPrice').value);
+
+    if(!name || price <= 0){ showToast('Nom et prix valide sont obligatoires', 2000); return; }
+
+    const catalogue = loadCatalogue();
+    const newId = catalogue.length > 0 ? Math.max(...catalogue.map(item => item.id)) + 1 : 1;
+    catalogue.push({ id: newId, name, unit, price });
+    saveCatalogue(catalogue);
+    renderCatalogue();
+    document.getElementById('catName').value = '';
+    document.getElementById('catPrice').value = '0.00';
+    showToast(`Article "${name}" ajouté au catalogue.`, 2500);
+});
+
+function renderCatalogue(){
+    const tbody = document.querySelector('#catalogueTable tbody');
+    tbody.innerHTML = '';
+    loadCatalogue().forEach(item => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>${item.name}</td>
+            <td>${item.unit}</td>
+            <td>${toEuro(item.price)}</td>
+            <td><button onclick="deleteCatalogueItem(${item.id})" class="actions" style="background:var(--cancelled);"><i class="fas fa-trash"></i></button></td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+function deleteCatalogueItem(id){
+    if(!confirm('Supprimer cet article du catalogue ?')) return;
+    let catalogue = loadCatalogue();
+    catalogue = catalogue.filter(item => item.id !== id);
+    saveCatalogue(catalogue);
+    renderCatalogue();
+    showToast('Article supprimé du catalogue.', 2500);
+}
+
+
+/* ---------------- ITEMS TABLE REAL-TIME CALCULATION ---------------- */
+function calculateLineTotal(row) {
+    const kgOrQtyInput = row.querySelector('.kgOrQty');
+    const unitPriceInput = row.querySelector('.unitPrice');
+    const totalCell = row.querySelector('.lineTotal');
+
+    const value = parseFloat(kgOrQtyInput.value || 0);
+    const unitPrice = parseFloat(unitPriceInput.value || 0);
+    const total = value * unitPrice;
+
+    totalCell.textContent = toEuro(total);
+    calculateGrandTotal();
+}
+
+function calculateGrandTotal() {
+    let grandTotal = 0;
+    document.querySelectorAll('#itemsTable tbody tr').forEach(row => {
+        const totalCell = row.querySelector('.lineTotal');
+        // Sécurité: utiliser replace(',', '.') pour gérer les formats locaux
+        const totalValue = parseFloat(totalCell.textContent.replace(' €', '').replace(',', '.') || 0);
+        grandTotal += totalValue;
+    });
+    document.getElementById('grandTotal').textContent = toEuro(grandTotal);
+}
+
+/* ---------------- DEPOSITS FUNCTIONALITY ---------------- */
+const nextNumberEl = document.getElementById('nextNumber');
+function updateNextNumber(){ 
+    // Format: YYYY-XXXX (XXXX = 4 chiffres aléatoires)
+    nextNumberEl.textContent = (new Date()).getFullYear() + '-' + String(Math.floor(Math.random()*9000)+1000); 
+}
+
+// add item row
+function addItemRow(){
+  const catalogue = loadCatalogue();
+  let selectOptions = '<option value="" data-unit="Kg" data-price="0.00">-- Choisir article --</option>';
+  catalogue.forEach(item => {
+      selectOptions += `<option value="${item.id}" data-unit="${item.unit}" data-price="${item.price}">${item.name} (${item.unit})</option>`;
+  });
+
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+      <td><input type="number" class="kgOrQty" min="0" step="0.01" value="0.00" oninput="calculateLineTotal(this.closest('tr'))"></td>
+      <td>
+          <select class="itemSelect" onchange="updateLinePrice(this.closest('tr'))" required>
+              ${selectOptions}
+          </select>
+      </td>
+      <td><input type="number" class="unitPrice" min="0" step="0.01" value="0.00" oninput="calculateLineTotal(this.closest('tr'))" readonly></td>
+      <td class="lineTotal">${toEuro(0)}</td>
+      <td><button onclick="this.closest('tr').remove(); calculateGrandTotal();"><i class="fas fa-trash"></i></button></td>
+  `;
+  itemsTbody.appendChild(tr);
+  calculateGrandTotal();
+}
+
+function updateLinePrice(row) {
+    const select = row.querySelector('.itemSelect');
+    const selectedOption = select.options[select.selectedIndex];
+    const unitPriceInput = row.querySelector('.unitPrice');
+    
+    // Récupérer les données de l'article sélectionné
+    const price = parseFloat(selectedOption.getAttribute('data-price') || 0);
+    const unit = selectedOption.getAttribute('data-unit') || 'Kg';
+    
+    // Mettre à jour le prix
+    unitPriceInput.value = price.toFixed(2);
+    
+    // Mettre à jour le header (si c'est le premier article) - Simplification UX
+    const firstRow = itemsTbody.querySelector('tr');
+    if (firstRow && firstRow === row) {
+        document.getElementById('quantityHeader').textContent = `Quantité (${unit})`;
+    }
+    
+    // Recalculer le total après la mise à jour du prix
+    calculateLineTotal(row);
+}
+document.getElementById('addItemBtn').addEventListener('click', addItemRow);
+
+
+// add deposit
+document.getElementById('addDepositBtn').addEventListener('click', ()=>{
+  const name = clientNameInput.value.trim();
+  const phone = clientPhoneInput.value.trim();
+  const note = document.getElementById('note').value.trim();
+  
+  const rows = document.querySelectorAll('#itemsTable tbody tr');
+  if(!name || rows.length === 0){ showToast('Nom client et au moins une ligne d\'article sont obligatoires', 2000); return; }
+
+  const items = []; let total = 0;
+  let totalKgOrQty = 0;
+  
+  for (const tr of rows) {
+    const select = tr.querySelector('.itemSelect');
+    const selectedOption = select.options[select.selectedIndex];
+    
+    if(!selectedOption || !selectedOption.value) { showToast('Veuillez sélectionner un article pour chaque ligne', 3000); return; }
+
+    const kgOrQty = parseFloat(tr.querySelector('.kgOrQty').value || 0);
+    const unitPrice = parseFloat(tr.querySelector('.unitPrice').value || 0);
+    const description = selectedOption.textContent.replace(/\s\(Kg\)|\s\(Qté\)/g, '').trim(); 
+
+    const price = kgOrQty * unitPrice; 
+
+    items.push({
+        kgOrQty: kgOrQty.toFixed(2), 
+        description, 
+        unit: selectedOption.getAttribute('data-unit') || 'Kg',
+        unitPrice: unitPrice.toFixed(2), 
+        price: price.toFixed(2)
+    });
+    total += price;
+    totalKgOrQty += kgOrQty;
+  }
+
+  const data = loadData();
+  const deposit = { 
+      number: document.getElementById('nextNumber').textContent, 
+      clientName: name, 
+      clientPhone: phone, 
+      items, 
+      note, 
+      createdAt: new Date().toISOString(), 
+      status: 'pending', 
+      total: total.toFixed(2), 
+      totalKgOrQty: totalKgOrQty.toFixed(2) 
+  };
+  data.deposits.push(deposit);
+  saveData(data);
+  saveClient(name, phone);
+
+  // clear form
+  clientNameInput.value = '';
+  clientPhoneInput.value = '';
+  document.getElementById('note').value = '';
+  document.querySelector('#itemsTable tbody').innerHTML = '';
+  updateNextNumber(); 
+
+  // show ticket and print immediately
+  printTicket(deposit.number, true); // Appel de la fonction d'impression
+
+  showToast('Dépôt N° ' + deposit.number + ' enregistré avec succès');
+
+  // refresh views
+  renderList(); renderHistory(); renderStats(); populateInvoiceSelect(); renderClientList();
+});
+
+
+/* ---------------- RENDER LIST / HISTORY / STATS ---------------- */
+function renderList(){
+  const tbody = document.querySelector('#depositsTable tbody'); tbody.innerHTML = '';
+  const filterQ = document.getElementById('searchInput').value.trim().toLowerCase();
+  const filterStatus = document.getElementById('statusFilter').value;
+  const dateStart = document.getElementById('dateStartFilter').value ? new Date(document.getElementById('dateStartFilter').value).getTime() : 0;
+  const dateEnd = document.getElementById('dateEndFilter').value ? new Date(document.getElementById('dateEndFilter').value).getTime() + 86399999 : Infinity;
+
+  loadData().deposits
+    .filter(dep => {
+        const matchesText = !filterQ || dep.clientName.toLowerCase().includes(filterQ) || dep.number.toLowerCase().includes(filterQ) || dep.status.toLowerCase().includes(filterQ);
+        const matchesStatus = !filterStatus || dep.status === filterStatus;
+        const depositDate = new Date(dep.createdAt).getTime();
+        const matchesDate = depositDate >= dateStart && depositDate <= dateEnd;
+        return matchesText && matchesStatus && matchesDate;
+    })
+    .forEach(dep=>{
+      const tr = document.createElement('tr');
+      const statusText = dep.status === 'pending' ? 'En attente' : dep.status === 'done' ? 'Retiré' : 'Annulé';
+      const statusPill = `<span class="status-pill status-${dep.status}">${statusText}</span>`;
+      
+      tr.innerHTML = `
+        <td>${dep.number}</td>
+        <td>${dep.clientName}<div class="small">${dep.clientPhone||''}</div></td>
+        <td>${dep.totalKgOrQty} ${dep.items[0]?.unit || 'Kg'} / ${toEuro(dep.total)}</td>
+        <td>
+            <div style="display:flex; align-items:center; gap:8px;">
+                ${statusPill} 
+                <select onchange="changeStatus('${dep.number}', this.value)">
+                    <option value="pending" ${dep.status==='pending'?'selected':''}>En attente</option>
+                    <option value="done" ${dep.status==='done'?'selected':''}>Retiré</option>
+                    <option value="cancelled" ${dep.status==='cancelled'?'selected':''}>Annulé</option>
+                </select>
+            </div>
+        </td>
+        <td class="small">${new Date(dep.createdAt).toLocaleString()}</td>
+        <td class="actions">
+          <button onclick="printTicket('${dep.number}')"><i class="fas fa-print"></i> Ticket</button>
+          <button onclick="deleteDeposit('${dep.number}')" ${CURRENT_USER_ROLE !== 'admin' ? 'disabled title="Réservé aux administrateurs"' : ''} style="${CURRENT_USER_ROLE !== 'admin' ? 'opacity:0.6;' : ''}"><i class="fas fa-trash"></i> Supprimer</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+}
+document.getElementById('searchInput').addEventListener('input', renderList);
+
+
+function renderHistory(){
+  const tbody = document.querySelector('#historyTable tbody'); tbody.innerHTML = '';
+  const historyDeposits = loadData().deposits.filter(dep => dep.status === 'done' || dep.status === 'cancelled');
+  
+  historyDeposits.forEach(dep=>{
+    const statusText = dep.status === 'done' ? 'Retiré' : 'Annulé';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+        <td>${dep.number}</td>
+        <td>${dep.clientName}</td>
+        <td>${dep.totalKgOrQty} ${dep.items[0]?.unit || 'Kg'}</td>
+        <td>${toEuro(dep.total)}</td>
+        <td><span class="status-pill status-${dep.status}">${statusText}</span></td>
+        <td class="small">${new Date(dep.createdAt).toLocaleString()}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('searchHist').dispatchEvent(new Event('input'));
+}
+
+function renderStats(){
+  const data = loadData().deposits;
+  document.getElementById('totalPending').textContent = data.filter(d=>d.status==='pending').length;
+  document.getElementById('totalDone').textContent = data.filter(d=>d.status==='done').length;
+  document.getElementById('totalDeposits').textContent = data.length;
+  
+  renderMonthlyStats(data);
+}
+
+function renderMonthlyStats(deposits){
+    const monthlyData = deposits
+        .filter(d => d.status === 'done')
+        .reduce((acc, dep) => {
+            const date = new Date(dep.createdAt);
+            const key = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
+            
+            if (!acc[key]) { acc[key] = { count: 0, totalKgOrQty: 0, revenue: 0, unit: dep.items[0]?.unit || 'Kg' }; }
+            acc[key].count += 1;
+            acc[key].totalKgOrQty += parseFloat(dep.totalKgOrQty);
+            acc[key].revenue += parseFloat(dep.total);
+            return acc;
+        }, {});
+        
+    const tbody = document.querySelector('#monthlyStatsTable tbody'); tbody.innerHTML = '';
+    const sortedKeys = Object.keys(monthlyData).sort().reverse();
+
+    sortedKeys.forEach(key => {
+        const tr = document.createElement('tr');
+        const monthYear = new Date(key + '-01').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+        const data = monthlyData[key];
+        
+        tr.innerHTML = `
+            <td>${monthYear}</td>
+            <td>${data.count}</td>
+            <td>${data.totalKgOrQty.toFixed(2)} ${data.unit}</td>
+            <td>${toEuro(data.revenue)}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+/* ---------------- NOUVEAU : RENDER CLIENT LIST ---------------- */
+function renderClientList(){
+    const tbody = document.querySelector('#clientsTable tbody'); tbody.innerHTML = '';
+    const filterQ = document.getElementById('clientSearchInput').value.trim().toLowerCase();
+    const allDeposits = loadData().deposits;
+    
+    loadClients()
+        .filter(client => {
+            const matchesText = !filterQ || client.name.toLowerCase().includes(filterQ) || client.phone.includes(filterQ);
+            return matchesText;
+        })
+        .forEach(client => {
+            const tr = document.createElement('tr');
+            
+            // Trouver le dernier dépôt et le compte des dépôts
+            const clientDeposits = allDeposits.filter(dep => dep.clientName === client.name);
+            const depositCount = clientDeposits.length;
+
+            const lastDeposit = clientDeposits
+                .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0];
+            
+            let lastDepositText = 'Aucun dépôt';
+            if (lastDeposit) {
+                lastDepositText = new Date(lastDeposit.createdAt).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                lastDepositText += ` (N° ${lastDeposit.number})`;
+            }
+
+            tr.innerHTML = `
+                <td>${client.name}</td>
+                <td>${client.phone || '-'}</td>
+                <td>${depositCount}</td>
+                <td>${lastDepositText}</td>
+                <td class="actions">
+                    <button onclick="editClient('${client.name}')" style="background:var(--pending);"><i class="fas fa-edit"></i> Modifier</button>
+                    <button onclick="deleteClient('${client.name}')" style="background:var(--cancelled);"><i class="fas fa-trash"></i> Supprimer</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+}
+// Placeholder pour l'édition et la suppression du client
+function editClient(clientName) {
+    showToast(`Fonction d'édition pour "${clientName}" non implémentée`, 2500);
+}
+function deleteClient(clientName) {
+    if(CURRENT_USER_ROLE !== 'admin') { showToast('Réservé aux administrateurs.', 2000); return; }
+    if(!confirm(`Voulez-vous vraiment supprimer le client "${clientName}" de la liste ?\n(Cela ne supprime PAS ses dépôts.)`)) return;
+    
+    let clients = loadClients();
+    clients = clients.filter(c => c.name !== clientName);
+    saveClients(clients);
+    
+    renderClientList();
+    showToast(`Client "${clientName}" supprimé de la liste.`, 2500);
+}
+
+
+/* ---------------- CHANGE STATUS & DELETE ---------------- */
+function changeStatus(number, status){
+  const data = loadData();
+  const dep = data.deposits.find(d=>d.number===number);
+  if(dep){ 
+    dep.status = status; 
+    saveData(data); 
+    renderList(); 
+    renderHistory(); 
+    renderStats(); 
+    populateInvoiceSelect(); 
+    const statusText = status === 'pending' ? 'En attente' : status === 'done' ? 'Retiré' : 'Annulé';
+    showToast(`Dépôt N° ${number} mis à jour: ${statusText}`, 2500); 
+  }
+}
+function deleteDeposit(number){
+  if(CURRENT_USER_ROLE !== 'admin') { showToast('Réservé aux administrateurs.', 2000); return; }
+  if(!confirm('Voulez-vous vraiment supprimer ce dépôt ?')) return;
+  let data = loadData();
+  data.deposits = data.deposits.filter(d=>d.number !== number);
+  saveData(data);
+  renderList(); renderHistory(); renderStats(); populateInvoiceSelect(); renderClientList();
+  showToast('Dépôt N° ' + number + ' supprimé', 2500);
+}
+
+/* ---------------- TICKET / INVOICE ---------------- */
+function fillTicket(dep){
+  document.getElementById('t_number').textContent = 'N°: ' + dep.number;
+  document.getElementById('t_date').textContent = new Date(dep.createdAt).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  document.getElementById('t_client').textContent = dep.clientName;
+  document.getElementById('t_phone').textContent = dep.clientPhone || '-';
+  document.getElementById('t_total').textContent = toEuro(dep.total);
+  
+  const tbody = document.querySelector('#t_items_table tbody'); tbody.innerHTML = '';
+  dep.items.forEach(it=>{ 
+      const tr = document.createElement('tr'); 
+      // Afficher l'article, la quantité/kg et le total
+      tr.innerHTML = `<td>${it.description || '-'}</td><td>${it.kgOrQty} ${it.unit}</td><td>${toEuro(it.price)}</td>`;
+      tbody.appendChild(tr); 
+  });
+  document.getElementById('t_note').textContent = dep.note || '-';
+}
+
+/**
+ * Prépare et imprime le ticket
+ * @param {string} number - Numéro du dépôt.
+ * @param {boolean} autoPrint - Si true, déclenche window.print() immédiatement.
+ */
+function printTicket(number, autoPrint = false){
+  const dep = loadData().deposits.find(d=>d.number===number);
+  if(!dep) return;
+  
+  fillTicket(dep);
+  
+  // 1. Affiche la modale/div de ticket
+  document.getElementById('ticket').style.display = 'block';
+  
+  // 2. Génère le QR code
+  const qrcodeDiv = document.getElementById('qrcode');
+  qrcodeDiv.innerHTML = '';
+  new QRCode(qrcodeDiv, {
+      text: dep.number,
+      width: 45, 
+      height: 45
+  });
+
+  // 3. Déclenche l'impression si nécessaire
+  if (autoPrint) {
+      // Un léger délai est souvent nécessaire pour laisser le navigateur dessiner le QR code
+      setTimeout(() => {
+          window.print();
+          // Ferme le ticket après l'impression (si l'impression n'échoue pas)
+          setTimeout(closeTicket, 500);
+      }, 100);
+  }
+}
+
+function closeTicket(){ 
+    document.getElementById('ticket').style.display = 'none'; 
+}
+
+function populateInvoiceSelect(){
+  const sel = document.getElementById('invoiceSelect');
+  sel.innerHTML = '<option value="">-- Sélectionner un dépôt --</option>';
+  loadData().deposits.forEach(d=> {
+    const statusText = d.status === 'done' ? 'Retiré' : d.status === 'pending' ? 'En attente' : 'Annulé';
+    sel.innerHTML += `<option value="${d.number}">${d.number} - ${d.clientName} (${statusText})</option>`;
+  });
+}
+document.getElementById('invoiceSelect').addEventListener('change', function(){
+  const dep = loadData().deposits.find(d=>d.number === this.value);
+  const detailsDiv = document.getElementById('invoiceDetails');
+  if(!dep){ detailsDiv.style.display = 'none'; return; }
+  
+  detailsDiv.style.display = 'block';
+  document.getElementById('inv_number').textContent = dep.number;
+  document.getElementById('inv_date').textContent = new Date(dep.createdAt).toLocaleString();
+  document.getElementById('inv_client').textContent = dep.clientName;
+  document.getElementById('inv_phone').textContent = dep.clientPhone || '-';
+  
+  const tbody = document.querySelector('#inv_items_table tbody'); tbody.innerHTML = '';
+  dep.items.forEach(it=>{ 
+      const tr = document.createElement('tr'); 
+      tr.innerHTML = `<td>${it.description || '-'}</td><td>${it.kgOrQty} ${it.unit}</td><td>${toEuro(it.unitPrice)}</td><td>${toEuro(it.price)}</td>`;
+      tbody.appendChild(tr); 
+  });
+  
+  document.getElementById('inv_note').textContent = dep.note || '-';
+  document.getElementById('inv_total').textContent = toEuro(dep.total);
+  document.getElementById('invoiceQR').innerHTML = '';
+  new QRCode(document.getElementById('invoiceQR'), dep.number);
+});
+
+function printInvoice(){
+  const { jsPDF } = window.jspdf;
+  const selVal = document.getElementById('invoiceSelect').value;
+  const dep = loadData().deposits.find(d=>d.number === selVal);
+  if(!dep){ showToast('Sélectionner un dépôt pour générer la facture', 2500); return; }
+  
+  const doc = new jsPDF();
+  doc.setFontSize(14); doc.text("ASSOCIATION RÉCUP'ACTIONS 65", 14, 14);
+  doc.setFontSize(10);
+  doc.text("27 AVENUE DES FORGES, 65000 TARBES", 14, 22);
+  doc.text("Tél: 05 62 46 34 63", 14, 28);
+  doc.text(`N° Dépôt: ${dep.number}`, 14, 38);
+  doc.text(`Date: ${new Date(dep.createdAt).toLocaleString()}`, 14, 44);
+  doc.text(`Client: ${dep.clientName}`, 14, 50);
+  doc.text(`Tél: ${dep.clientPhone||'-'}`, 14, 56);
+  
+  const itemsTableData = dep.items.map(it => [it.description || '-', `${it.kgOrQty} ${it.unit}`, toEuro(it.unitPrice), toEuro(it.price)]);
+
+  doc.autoTable({
+    startY: 64,
+    head: [['Article','Kg / Qté','Prix/Unité (€)','Total (€)']],
+    body: itemsTableData,
+    foot: [['','','Total:','' + toEuro(dep.total)]],
+    footStyles: {fillColor: [200, 200, 200], fontSize: 10, fontStyle: 'bold'}
+  });
+  
+  const after = doc.lastAutoTable.finalY + 8;
+  doc.text(`Note: ${dep.note||'-'}`, 14, after);
+  
+  const qrTemp = document.createElement('div'); document.body.appendChild(qrTemp);
+  new QRCode(qrTemp, dep.number);
+  const canvas = qrTemp.querySelector('canvas');
+  if(canvas){
+    try { doc.addImage(canvas.toDataURL('image/png'), 'PNG', 150, 12, 40, 40); } catch(e){ console.warn('QR add to PDF failed', e); }
+  }
+  document.body.removeChild(qrTemp);
+  doc.save(`Facture_${dep.number}.pdf`);
+  showToast('Facture générée avec succès !', 2500);
+}
+
+
+/* ---------------- EXPORT EXCEL & SEARCH (unchanged) ---------------- */
+function exportTableToExcel(tableId, filename){
+  const table = document.getElementById(tableId);
+  const wb = XLSX.utils.table_to_book(table, {sheet: "Feuille1"});
+  XLSX.writeFile(wb, filename + '.xlsx');
+  showToast(`Export Excel "${filename}" réussi`, 2500);
+}
+document.getElementById('exportExcelBtn').addEventListener('click', ()=> exportTableToExcel('depositsTable', 'Depots'));
+document.getElementById('exportHistExcel').addEventListener('click', ()=> exportTableToExcel('historyTable', 'Historique'));
+document.getElementById('searchHist').addEventListener('input', ()=>{
+  const q = document.getElementById('searchHist').value.trim().toLowerCase();
+  document.querySelectorAll('#historyTable tbody tr').forEach(tr=>{
+    const client = tr.cells[1]?.textContent.toLowerCase() || '';
+    const number = tr.cells[0]?.textContent.toLowerCase() || '';
+    tr.style.display = (client.includes(q) || number.includes(q)) ? '' : 'none';
+  });
+});
+
+/* ---------------- CLEAR / RESET ---------------- */
+document.getElementById('clearAllBtn')?.addEventListener('click', ()=>{
+  if(CURRENT_USER_ROLE !== 'admin') { showToast('Réservé aux administrateurs.', 2000); return; }
+  if(!confirm('Vider tous les dépôts ? Cette action est irréversible.')) return;
+  saveData({deposits:[]});
+  renderList(); renderHistory(); renderStats(); populateInvoiceSelect(); renderClientList();
+  showToast('Liste des dépôts vidée', 2500);
+});
+
+/* ---------------- PLACEHOLDERS ---------------- */
+function emailInvoice(){ showToast('Fonction "envoyer par email" non implémentée', 2500); }
+
+/* ---------------- UTIL: ENREGISTREMENT SERVICE WORKER (OFFLINE) ---------------- */
+(function registerServiceWorker(){
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        // Enregistrement du service worker à la racine
+        navigator.serviceWorker.register('./serviceworker.js')
+          .then(registration => {
+            console.log('ServiceWorker enregistré avec succès:', registration.scope);
+            showToast('Application prête pour une utilisation hors ligne.', 3500);
+          })
+          .catch(error => {
+            console.error('Échec de l\'enregistrement du ServiceWorker:', error);
+            showToast('Erreur: Service Worker non enregistré. L\'application nécessite Internet.', 5000);
+          });
+      });
+    } else {
+        showToast('Votre navigateur ne supporte pas la fonctionnalité hors ligne.', 5000);
+    }
+})();
+
+</script>
+
+<!-- BEGIN EXTENSIONS: ticket preview, width, edit, charts, login fix -->
+<script>
+/* Utilities */
+function mmToPx(mm){ return Math.round(mm * 3.7795275591); }
+
+/* Ensure ticketWidthSelect exists, otherwise create defaults */
+(function ensureTicketControls(){
+  if(!document.getElementById('ticketWidthSelect')){
+    const ctr = document.createElement('div');
+    ctr.style.display='none';
+    ctr.innerHTML = '<select id="ticketWidthSelect"><option value="58">58</option><option value="62" selected>62</option><option value="80">80</option></select>';
+    document.body.appendChild(ctr);
+  }
+})();
+
+/* Preview modal handlers */
+document.addEventListener('click', function(e){
+  if(e.target && e.target.id === 'previewTicketBtn'){
+    const sel = document.getElementById('invoiceSelect');
+    let number = sel && sel.value ? sel.value : null;
+    if(!number){
+      const data = loadData();
+      if(!data.deposits.length){ showToast('Aucun dépôt pour aperçu.'); return; }
+      number = data.deposits[data.deposits.length -1].number;
+    }
+    openPreview(number);
+  }
+});
+
+function openPreview(number){
+  const dep = loadData().deposits.find(d=>d.number===number);
+  if(!dep){ showToast('Dépôt introuvable'); return; }
+  fillTicket(dep);
+  // set width
+  const mm = parseInt(document.getElementById('ticketWidthSelect')?.value || '62',10);
+  const ticketEl = document.getElementById('ticket');
+  ticketEl.style.width = mmToPx(mm) + 'px';
+  ticketEl.style.display = 'block';
+  const previewArea = document.getElementById('previewArea');
+  if(!previewArea) {
+    // create quick preview area
+    const p = document.createElement('div'); p.id='previewArea'; document.body.appendChild(p);
+  }
+  const preview = document.getElementById('previewArea');
+  preview.innerHTML = '';
+  const clone = ticketEl.cloneNode(true);
+  clone.style.display='block';
+  clone.id='ticket_preview_clone';
+  preview.appendChild(clone);
+  const modal = document.getElementById('previewModal');
+  if(modal){ modal.style.display='flex'; modal.setAttribute('aria-hidden','false'); }
+}
+
+document.addEventListener('click', function(e){
+  if(e.target && e.target.id === 'closePreviewBtn'){
+    const modal = document.getElementById('previewModal');
+    if(modal){ modal.style.display='none'; }
+    document.getElementById('ticket').style.display='none';
+  }
+  if(e.target && e.target.id === 'printFromPreviewBtn'){
+    const clone = document.getElementById('ticket_preview_clone');
+    if(!clone){ showToast('Aperçu introuvable'); return; }
+    const mm = parseInt(document.getElementById('ticketWidthSelect')?.value || '62',10);
+    const w = window.open('','_blank','toolbar=0,location=0,menubar=0');
+    w.document.write('<html><head><title>Impression ticket</title>');
+    w.document.write('<style>@page{size:'+mm+'mm auto;margin:0;}body{margin:0;padding:6px;font-family:Arial, sans-serif;}</style>');
+    w.document.write('</head><body>');
+    w.document.write(clone.outerHTML);
+    w.document.write('</body></html>');
+    w.document.close();
+    setTimeout(()=>{ w.print(); w.close(); },250);
+  }
+});
+
+/* Edit deposit: will populate new-deposit form */
+function editDeposit(number){
+  const data = loadData();
+  const dep = data.deposits.find(d=>d.number===number);
+  if(!dep){ showToast('Dépôt introuvable'); return; }
+  // show new deposit tab
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  const nd = document.querySelector('.nav-btn[data-target="new-deposit"]');
+  if(nd) nd.classList.add('active');
+  document.querySelectorAll('.section').forEach(s=>s.style.display='none');
+  document.getElementById('new-deposit').style.display='block';
+  // fill fields
+  document.getElementById('clientName').value = dep.clientName;
+  document.getElementById('clientPhone').value = dep.clientPhone || '';
+  document.getElementById('note').value = dep.note || '';
+  // clear rows
+  const tbody = document.querySelector('#itemsTable tbody');
+  tbody.innerHTML = '';
+  dep.items.forEach(it => {
+    addItemRow();
+    const last = tbody.querySelector('tr:last-child');
+    // select matching catalogue item if name matches
+    const catalogue = loadCatalogue();
+    const found = catalogue.find(c => c.name.toLowerCase() === it.description.toLowerCase());
+    if(found){
+      last.querySelector('.itemSelect').value = found.id;
+      updateLinePrice(last);
+    }
+    last.querySelector('.kgOrQty').value = parseFloat(it.kgOrQty);
+    last.querySelector('.unitPrice').value = parseFloat(it.unitPrice).toFixed(2);
+    calculateLineTotal(last);
+  });
+  window._editModeNumber = dep.number;
+  showToast('Édition du dépôt '+dep.number,2500);
+}
+
+/* After saving deposit: if edit mode exists, remove old deposit to avoid duplicate */
+document.getElementById('addDepositBtn').addEventListener('click', function(){
+  setTimeout(()=> {
+    if(window._editModeNumber){
+      const data = loadData();
+      data.deposits = data.deposits.filter(d => d.number !== window._editModeNumber);
+      saveData(data);
+      window._editModeNumber = null;
+      renderList(); renderHistory(); renderStats(); populateInvoiceSelect(); renderClientList();
+    }
+  },300);
+});
+
+/* Enhanced printTicket to open printable window when autoPrint */
+function printTicket(number, autoPrint=false){
+  const dep = loadData().deposits.find(d=>d.number===number);
+  if(!dep) return;
+  fillTicket(dep);
+  const mm = parseInt(document.getElementById('ticketWidthSelect')?.value || '62',10);
+  const ticketEl = document.getElementById('ticket');
+  ticketEl.style.width = mmToPx(mm) + 'px';
+  ticketEl.style.display = 'block';
+  const qrcodeDiv = document.getElementById('qrcode');
+  qrcodeDiv.innerHTML = '';
+  new QRCode(qrcodeDiv, { text: dep.number, width:45, height:45 });
+  if(autoPrint){
+    setTimeout(()=> {
+      const w = window.open('','_blank','toolbar=0,location=0,menubar=0');
+      w.document.write('<html><head><title>Impression ticket</title>');
+      w.document.write('<style>@page{size:'+mm+'mm auto;margin:0;}body{margin:0;padding:6px;font-family:Arial, sans-serif;}</style>');
+      w.document.write('</head><body>');
+      w.document.write(ticketEl.outerHTML);
+      w.document.write('</body></html>');
+      w.document.close();
+      setTimeout(()=>{ w.print(); w.close(); },250);
+    },120);
+  }
+}
+
+/* Charts (requires Chart.js loaded) */
+function generateCharts(){
+  if(typeof Chart === 'undefined') return;
+  // create container if not exists
+  let cont = document.getElementById('chartsContainer');
+  if(!cont){
+    cont = document.createElement('div'); cont.id='chartsContainer';
+    cont.className='card section';
+    cont.style.marginTop='16px';
+    cont.innerHTML = '<h2>Analyses</h2><div style="display:flex;gap:12px;flex-wrap:wrap;"><div style="flex:1;min-width:320px;"><h3>Top 10 Clients</h3><canvas id="topClientsChart" height="200"></canvas></div><div style="flex:1;min-width:320px;"><h3>Volume linge par semaine</h3><canvas id="weeklyVolumeChart" height="200"></canvas></div></div>';
+    const stats = document.getElementById('statistics');
+    stats.parentNode.insertBefore(cont, stats.nextSibling);
+  }
+  const deposits = loadData().deposits;
+  const byClient = {};
+  deposits.forEach(d=>{
+    const name = d.clientName || '—';
+    if(!byClient[name]) byClient[name]={revenue:0,kg:0,count:0};
+    byClient[name].revenue += parseFloat(d.total||0);
+    byClient[name].kg += parseFloat(d.totalKgOrQty||0);
+    byClient[name].count +=1;
+  });
+  const arr = Object.keys(byClient).map(k=>({name:k,...byClient[k]})).sort((a,b)=>b.revenue-a.revenue).slice(0,10);
+  const labels = arr.map(a=>a.name);
+  const dataRev = arr.map(a=>a.revenue.toFixed(2));
+  const ctx1 = document.getElementById('topClientsChart')?.getContext('2d');
+  if(ctx1){
+    if(window._topClientsChart) window._topClientsChart.destroy();
+    window._topClientsChart = new Chart(ctx1, { type:'bar', data:{labels, datasets:[{label:'Revenu (€)', data:dataRev}]}, options:{responsive:true, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}}}});
+  }
+  // weekly volume
+  const weekMap = {};
+  deposits.forEach(d=>{
+    const dt = new Date(d.createdAt);
+    const onejan = new Date(dt.getFullYear(),0,1);
+    const week = Math.ceil((((dt - onejan)/86400000) + onejan.getDay()+1)/7);
+    const key = dt.getFullYear() + '-W' + String(week).padStart(2,'0');
+    weekMap[key] = (weekMap[key] || 0) + parseFloat(d.totalKgOrQty || 0);
+  });
+  const keys = Object.keys(weekMap).sort().slice(-12);
+  const ctx2 = document.getElementById('weeklyVolumeChart')?.getContext('2d');
+  if(ctx2){
+    if(window._weeklyChart) window._weeklyChart.destroy();
+    window._weeklyChart = new Chart(ctx2, { type:'line', data:{ labels:keys, datasets:[{label:'Kg / Qté', data:keys.map(k=>weekMap[k].toFixed(2)), fill:true}] }, options:{responsive:true, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}}}});
+  }
+}
+
+/* Hook into renderStats */
+(function wrapRenderStats(){
+  const original = window.renderStats;
+  if(typeof original === 'function'){
+    window.renderStats = function(){ original(); generateCharts(); };
+  } else {
+    window.renderStats = generateCharts;
+  }
+})();
+
+/* EXPORT TOP10 button */
+document.getElementById('exportTopClientsBtn')?.addEventListener('click', function(){
+  const deposits = loadData().deposits;
+  const map = {};
+  deposits.forEach(d=>{
+    const n = d.clientName || '—';
+    if(!map[n]) map[n]={name:n,nb:0,revenue:0,kg:0};
+    map[n].nb +=1; map[n].revenue += parseFloat(d.total||0); map[n].kg += parseFloat(d.totalKgOrQty||0);
+  });
+  const arr = Object.values(map).sort((a,b)=>b.revenue-a.revenue).slice(0,10);
+  const table = document.createElement('table');
+  table.innerHTML = '<thead><tr><th>Client</th><th>Nb</th><th>Revenu</th><th>Kg</th></tr></thead>';
+  const tb = document.createElement('tbody');
+  arr.forEach(r=> { const tr = document.createElement('tr'); tr.innerHTML = `<td>${r.name}</td><td>${r.nb}</td><td>${r.revenue.toFixed(2)}</td><td>${r.kg.toFixed(2)}</td>`; tb.appendChild(tr); });
+  table.appendChild(tb); document.body.appendChild(table);
+  const wb = XLSX.utils.table_to_book(table, {sheet:'TopClients'}); XLSX.writeFile(wb, 'Top10Clients.xlsx'); document.body.removeChild(table);
+  showToast('Top 10 clients exporté',2500);
+});
+
+/* LOGIN FIX: ensure accounts exist and basic handlers (if missing) */
+(function loginFix(){
+  if(!window.loadAccounts){
+    window.loadAccounts = function(){ const raw = localStorage.getItem('pressing_accounts_v1'); if(!raw){ localStorage.setItem('pressing_accounts_v1', JSON.stringify([{user:'admin',pass:'1234',role:'admin'},{user:'agent1',pass:'5678',role:'user'}])); return JSON.parse(localStorage.getItem('pressing_accounts_v1')); } try{ return JSON.parse(raw); }catch(e){ return []; } };
+  }
+  if(!document.getElementById('loginBtn')) return;
+  const existing = document.getElementById('loginBtn');
+  existing.addEventListener('click', function(){
+    const user = document.getElementById('username').value.trim();
+    const pass = document.getElementById('password').value.trim();
+    const err = document.getElementById('loginError');
+    if(!user || !pass){ err.textContent='Remplir identifiants'; return; }
+    const accs = loadAccounts();
+    const found = accs.find(a=>a.user===user && a.pass===pass);
+    if(!found){ err.textContent='Identifiant ou mot de passe incorrect'; return; }
+    err.textContent='';
+    CURRENT_USER_ROLE = found.role || 'user';
+    // show app
+    document.getElementById('login').style.display='none';
+    document.getElementById('app').style.display='block';
+    document.getElementById('topUser').textContent = user;
+    document.getElementById('topUser').style.display='inline-block';
+    document.getElementById('logoutBtn').style.display='inline-block';
+    document.getElementById('accountBtn').style.display='inline-block';
+    if(CURRENT_USER_ROLE !== 'admin'){ document.querySelectorAll('.admin-only').forEach(e=>e.style.display='none'); }
+    renderList(); renderHistory(); renderStats(); updateNextNumber(); populateClientList();
+  });
+})();
+</script>
+<!-- END EXTENSIONS -->
+</body>
+</html>
